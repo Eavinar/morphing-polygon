@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Number Shapes Morph</title>
+  <style>
+    :root {
+      --bg1: #0b1020;
+      --bg2: #070a14;
+      --stroke: rgba(255,255,255,.92);
+      --strokeGlow: rgba(255,255,255,.25);
+      --ui: rgba(255,255,255,.10);
+      --ui2: rgba(255,255,255,.06);
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.62);
+      --danger: rgba(255, 120, 120, .9);
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      background: radial-gradient(1200px 800px at 30% 20%, #141a33 0%, var(--bg1) 40%, var(--bg2) 100%);
+      overflow: hidden;
+    }
+
+    .wrap {
+      position: relative;
+      height: 100%;
+      display: grid;
+      place-items: center;
+    }
+
+    svg {
+      width: min(78vmin, 760px);
+      height: min(78vmin, 760px);
+      overflow: visible;
+    }
+
+    .blob {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(500px 500px at 55% 55%, rgba(132, 186, 255, .22), transparent 65%),
+        radial-gradient(520px 520px at 40% 35%, rgba(255, 170, 220, .14), transparent 70%),
+        radial-gradient(620px 620px at 45% 70%, rgba(180, 255, 210, .10), transparent 70%);
+      filter: blur(18px);
+      animation: floaty 7.5s ease-in-out infinite;
+      pointer-events: none;
+      opacity: .9;
+    }
+
+    @keyframes floaty {
+      0%,100% { transform: translate3d(0,0,0) scale(1); }
+      50% { transform: translate3d(0,-10px,0) scale(1.03); }
+    }
+
+    .hud {
+      position: absolute;
+      left: 18px;
+      top: 18px;
+      padding: 14px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, var(--ui), var(--ui2));
+      border: 1px solid rgba(255,255,255,.12);
+      backdrop-filter: blur(10px);
+      max-width: min(560px, calc(100vw - 36px));
+    }
+
+    .hud h1 { font-size: 14px; margin: 0 0 6px; }
+    .hud p { margin: 0; font-size: 13px; color: var(--muted); }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .pill {
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      font-size: 13px;
+      user-select: none;
+    }
+
+    .control {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      font-size: 13px;
+    }
+
+    .control input {
+      width: 92px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.22);
+      color: rgba(255,255,255,.92);
+      outline: none;
+    }
+
+    .control input:focus {
+      border-color: rgba(255,255,255,.28);
+      box-shadow: 0 0 0 3px rgba(255,255,255,.08);
+    }
+
+    .control button {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.10);
+      color: rgba(255,255,255,.92);
+      cursor: pointer;
+    }
+
+    .control button:hover { background: rgba(255,255,255,.14); }
+    .control button:active { transform: translateY(1px); }
+
+    .error {
+      font-size: 12px;
+      color: var(--danger);
+      margin-top: 8px;
+      display: none;
+    }
+
+    #shape {
+      fill: rgba(255,255,255,.04);
+      stroke: var(--stroke);
+      stroke-width: 5.5;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 18px var(--strokeGlow));
+    }
+
+    #inner {
+      fill: rgba(255,255,255,.03);
+      stroke: rgba(255,255,255,.14);
+      stroke-width: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="blob"></div>
+
+    <div class="hud">
+      <h1>Morphing Polygon</h1>
+      <p>Keys: 3–9, 0=10, R=random. Or type any sides (3–100) and hit Enter/Go.</p>
+
+      <div class="row">
+        <div class="pill">Sides: <span id="sidesVal">5</span></div>
+        <div class="pill">Speed: <span id="msVal">600</span>ms</div>
+
+        <div class="control">
+          <span>Sides</span>
+          <input id="sidesInput" type="number" min="3" max="100" step="1" placeholder="e.g. 24" inputmode="numeric" />
+          <button id="goBtn" type="button">Go</button>
+        </div>
+
+        <div class="pill">↑/↓ speed</div>
+      </div>
+
+      <div class="error" id="uiError"></div>
+    </div>
+
+    <svg viewBox="-200 -200 400 400" aria-label="morphing shape">
+      <path id="inner"></path>
+      <path id="shape"></path>
+    </svg>
+  </div>
+
+  <script>
+    // ---------------- Config ----------------
+    const MIN_SIDES = 3;
+    const MAX_SIDES = 100;
+
+    const SAMPLE_POINTS = 220;
+    const RADIUS = 140;
+
+    // ---------------- DOM ----------------
+    const TAU = Math.PI * 2;
+
+    const shapePath = document.getElementById('shape');
+    const innerPath = document.getElementById('inner');
+
+    const sidesVal = document.getElementById('sidesVal');
+    const msVal = document.getElementById('msVal');
+
+    const sidesInput = document.getElementById('sidesInput');
+    // IMPORTANT: goBtn must exist; guard anyway for safety in canvas environments
+    const goBtn = document.getElementById('goBtn');
+
+    const uiError = document.getElementById('uiError');
+
+    // ---------------- Utilities ----------------
+    function showError(msg) {
+      if (!uiError) return;
+      uiError.textContent = msg;
+      uiError.style.display = msg ? 'block' : 'none';
+    }
+
+    function clampSides(n) {
+      if (!Number.isFinite(n)) return MIN_SIDES;
+      return Math.max(MIN_SIDES, Math.min(MAX_SIDES, Math.round(n)));
+    }
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    // ---------------- Geometry ----------------
+    function polygonVertices(n) {
+      n = clampSides(n);
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (i / n) * TAU;
+        pts.push({ x: Math.cos(a) * RADIUS, y: Math.sin(a) * RADIUS });
+      }
+      return pts;
+    }
+
+    function samplePerimeter(verts) {
+      const segs = [];
+      let total = 0;
+
+      for (let i = 0; i < verts.length; i++) {
+        const a = verts[i];
+        const b = verts[(i + 1) % verts.length];
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        segs.push({ a, b, len });
+        total += len;
+      }
+
+      const out = [];
+      const step = total / SAMPLE_POINTS;
+      let si = 0;
+      let acc = 0;
+
+      for (let i = 0; i < SAMPLE_POINTS; i++) {
+        const d = i * step;
+        while (si < segs.length - 1 && acc + segs[si].len < d) {
+          acc += segs[si].len;
+          si++;
+        }
+        const s = segs[si];
+        const t = s.len === 0 ? 0 : (d - acc) / s.len;
+        out.push({ x: lerp(s.a.x, s.b.x, t), y: lerp(s.a.y, s.b.y, t) });
+      }
+
+      return out;
+    }
+
+    function pointsToPath(pts) {
+      let d = `M ${pts[0].x} ${pts[0].y}`;
+      for (let i = 1; i < pts.length; i++) d += ` L ${pts[i].x} ${pts[i].y}`;
+      return d + ' Z';
+    }
+
+    function draw(pts) {
+      shapePath.setAttribute('d', pointsToPath(pts));
+      innerPath.setAttribute('d', pointsToPath(pts.map(p => ({ x: p.x * 0.88, y: p.y * 0.88 }))));
+    }
+
+    // ---------------- State ----------------
+    let morphMs = 600;
+    let currentSides = 5;
+    let currentPts = samplePerimeter(polygonVertices(currentSides));
+
+    draw(currentPts);
+
+    // ---------------- Morph ----------------
+    function morphTo(sides) {
+      showError('');
+      const n = clampSides(sides);
+
+      // reflect in input (without stealing focus)
+      if (sidesInput && document.activeElement !== sidesInput) sidesInput.value = String(n);
+
+      const targetPts = samplePerimeter(polygonVertices(n));
+      const start = performance.now();
+      const from = currentPts;
+
+      function frame(now) {
+        const t = Math.min(1, (now - start) / morphMs);
+        const e = easeInOutCubic(t);
+
+        const pts = new Array(SAMPLE_POINTS);
+        for (let i = 0; i < SAMPLE_POINTS; i++) {
+          pts[i] = {
+            x: lerp(from[i].x, targetPts[i].x, e),
+            y: lerp(from[i].y, targetPts[i].y, e)
+          };
+        }
+
+        draw(pts);
+
+        if (t < 1) requestAnimationFrame(frame);
+        else {
+          currentPts = targetPts;
+          currentSides = n;
+          if (sidesVal) sidesVal.textContent = String(n);
+          if (sidesInput) sidesInput.value = String(n);
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    // ---------------- Input handling ----------------
+    function triggerFromInput() {
+      if (!sidesInput) return;
+      const raw = Number(sidesInput.value);
+      if (!Number.isFinite(raw)) {
+        showError(`Please enter a number between ${MIN_SIDES} and ${MAX_SIDES}.`);
+        return;
+      }
+      const clamped = clampSides(raw);
+      // normalize immediately so user sees the final value
+      sidesInput.value = String(clamped);
+      morphTo(clamped);
+    }
+
+    // Guard: in some canvas previews, elements can be missing if HTML failed to render.
+    if (!sidesInput) {
+      showError('UI error: sides input not found.');
+    } else {
+      sidesInput.value = String(currentSides);
+
+      sidesInput.addEventListener('input', () => {
+        // Keep value within 3–100 while typing (without fighting empty)
+        if (sidesInput.value === '') return;
+        const v = Number(sidesInput.value);
+        if (!Number.isFinite(v)) return;
+        const clamped = clampSides(v);
+        if (String(clamped) !== sidesInput.value) sidesInput.value = String(clamped);
+      });
+
+      sidesInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          triggerFromInput();
+        }
+      });
+    }
+
+    if (goBtn) {
+      goBtn.addEventListener('click', triggerFromInput);
+    } else {
+      // This specifically prevents the reported ReferenceError if canvas strips the element.
+      // (Also gives the user a hint in the UI.)
+      showError('UI warning: Go button not found; press Enter in the input instead.');
+    }
+
+    window.addEventListener('keydown', (e) => {
+      // If the user is typing in the input, don't hijack keystrokes
+      if (sidesInput && document.activeElement === sidesInput) return;
+
+      if (e.key === 'ArrowUp') {
+        morphMs = Math.max(200, morphMs - 50);
+        if (msVal) msVal.textContent = String(morphMs);
+        return;
+      }
+
+      if (e.key === 'ArrowDown') {
+        morphMs = Math.min(1500, morphMs + 50);
+        if (msVal) msVal.textContent = String(morphMs);
+        return;
+      }
+
+      if (e.key === 'r' || e.key === 'R') {
+        const n = MIN_SIDES + Math.floor(Math.random() * (MAX_SIDES - MIN_SIDES + 1));
+        morphTo(n);
+        return;
+      }
+
+      if (/^\d$/.test(e.key)) {
+        const n = e.key === '0' ? 10 : Number(e.key);
+        if (n >= MIN_SIDES) morphTo(n);
+      }
+    });
+
+    // ---------------- Tests (run in console) ----------------
+    // These are lightweight sanity checks to avoid silent breakages.
+    (function runTests() {
+      const tests = [];
+      const assert = (name, cond) => tests.push({ name, pass: !!cond });
+
+      assert('shapePath exists', !!shapePath);
+      assert('innerPath exists', !!innerPath);
+      assert('sidesInput exists', !!sidesInput);
+      assert('goBtn exists OR UI warns', !!goBtn || !!uiError);
+
+      assert('clampSides(2) => 3', clampSides(2) === 3);
+      assert('clampSides(101) => 100', clampSides(101) === 100);
+      assert('clampSides(57.7) => 58', clampSides(57.7) === 58);
+
+      const v5 = polygonVertices(5);
+      assert('polygonVertices(5) length', v5.length === 5);
+
+      const s5 = samplePerimeter(v5);
+      assert('samplePerimeter returns SAMPLE_POINTS', s5.length === SAMPLE_POINTS);
+
+      // Print summary
+      const failed = tests.filter(t => !t.pass);
+      if (failed.length) {
+        console.warn('[Tests] Failed:', failed);
+      } else {
+        console.log('[Tests] All passed:', tests.length);
+      }
+    })();
+  </script>
+</body>
+</html>
